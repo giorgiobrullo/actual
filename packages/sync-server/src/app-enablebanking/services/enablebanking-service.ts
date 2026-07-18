@@ -501,7 +501,7 @@ export const enableBankingService = {
     dateFrom: string,
     dateTo: string,
     psuHeaders?: PsuHeaders,
-    options: { bookedOnly?: boolean } = {},
+    options: { bookedOnly?: boolean; longestPeriod?: boolean } = {},
   ): Promise<EnableBankingTransaction[]> {
     try {
       return await fetchTransactionPages(

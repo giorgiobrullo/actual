@@ -52,6 +52,13 @@ export function handleEnableBankingError(
     // Check for closed/expired session errors (case-insensitive)
     const lowerErrorType = (errorType || '').toLowerCase();
     const lowerMessage = (message || '').toLowerCase();
+    // WRONG_TRANSACTIONS_PERIOD is kept as is below: getAllTransactions
+    // retries with strategy=longest when it sees that code.
+    if (lowerErrorType === 'wrong_date_interval') {
+      const friendly =
+        'The requested transaction history range is not supported by this bank — many banks only provide the most recent ~90 days.';
+      return new EnableBankingError(friendly, 'INVALID_INPUT', friendly);
+    }
     if (
       lowerErrorType === 'closed_session' ||
       lowerErrorType === 'expired_session' ||

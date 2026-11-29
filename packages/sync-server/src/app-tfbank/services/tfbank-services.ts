@@ -82,9 +82,11 @@ export function normalizeTransaction(raw: unknown): Transaction | null {
 
   // Anything that returns money to the card is an inflow; everything else is a
   // purchase. Matching is loose because `type` is a server-side enum whose full
-  // set we have not seen.
+  // set we have not seen. A merchant cancelling an order shows up as
+  // 'Chargeback' with the same positive magnitude as the original purchase.
   const type = firstString(rec, ['type', 'transactionType']);
-  const isInflow = /refund|return|payment|credit|repayment/i.test(type);
+  const isInflow =
+    /refund|return|payment|credit|repayment|chargeback|reversal/i.test(type);
   const amount = isInflow ? Math.abs(magnitude) : -Math.abs(magnitude);
 
   // `orderReference` is Avarda's own per-transaction reference and is what

@@ -19,6 +19,20 @@ describe('normalizeTransaction', () => {
     expect(tx?.amount).toBe(-11.5);
   });
 
+  it('treats a chargeback as money back on the card', () => {
+    // A cancelled Amazon order: the purchase and its chargeback both arrive
+    // as positive 42.47, told apart only by `type`.
+    const tx = normalizeTransaction({
+      date: '2026-11-13',
+      description: 'AMAZON* BI14S2GW4',
+      amount: 42.47,
+      type: 'Chargeback',
+    });
+
+    expect(tx?.amount).toBe(42.47);
+    expect(tx?.notes).toBe('Type: Chargeback');
+  });
+
   it('drops the bare type from the notes', () => {
     // 'CardTransaction' appeared on every purchase and said nothing.
     const tx = normalizeTransaction({

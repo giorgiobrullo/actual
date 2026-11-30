@@ -284,6 +284,37 @@ export function normalizeTransactions(
   return normalized;
 }
 
+// The initial sync fetches twice (strategy=longest and the default window), and
+// the two responses overlap. Their ids cannot be compared, since a bank may
+// number them differently per fetch, so the overlap is found by content.
+//
+// Content alone does not identify a posting: three €250 withdrawals at one ATM
+// on one day are three postings that look the same. So each content is kept as
+// many times as the response that holds more of it, rather than once.
+export function mergeOverlappingFetches(
+  historical: BankSyncTransaction[],
+  current: BankSyncTransaction[],
+): BankSyncTransaction[] {
+  const contentOf = (tx: BankSyncTransaction) =>
+    `${tx.date}|${tx.transactionAmount.amount}|${tx.payeeName}`;
+
+  const inHistorical = new Map<string, number>();
+  for (const tx of historical) {
+    const content = contentOf(tx);
+    inHistorical.set(content, (inHistorical.get(content) ?? 0) + 1);
+  }
+
+  const inCurrent = new Map<string, number>();
+  const onlyInCurrent = current.filter(tx => {
+    const content = contentOf(tx);
+    const seen = (inCurrent.get(content) ?? 0) + 1;
+    inCurrent.set(content, seen);
+    return seen > (inHistorical.get(content) ?? 0);
+  });
+
+  return [...historical, ...onlyInCurrent];
+}
+
 export function normalizeTransaction(
   tx: EnableBankingTransaction,
   aspsp?: { name?: string | null; country?: string | null },

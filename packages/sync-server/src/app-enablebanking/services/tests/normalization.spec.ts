@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   isImportableTransaction,
+  mergeOverlappingFetches,
   normalizeAccount,
   normalizeBalance,
   normalizeTransaction,
@@ -471,6 +472,58 @@ describe('normalizeTransactions without a bank-provided id', () => {
     expect(
       normalizeTransactions([pending, feeWithoutId]).map(tx => tx.booked),
     ).toEqual([false, true]);
+  });
+});
+
+describe('mergeOverlappingFetches', () => {
+  // Shape Hype returned on 2026-10-09: three €250 withdrawals and one €100 at
+  // the same ATM, with no bank-provided id and nothing else to tell them apart.
+  const withdrawal = (amount: string): EnableBankingTransaction => ({
+    transaction_amount: { currency: 'EUR', amount },
+    credit_debit_indicator: 'DBIT',
+    status: 'BOOK',
+    booking_date: '2026-10-09',
+    remittance_information: ['UNICREDIT - CATANIA CATANIA'],
+  });
+  const day = [
+    withdrawal('100.0'),
+    withdrawal('250.0'),
+    withdrawal('250.0'),
+    withdrawal('250.0'),
+  ];
+
+  const amounts = (txs: ReturnType<typeof normalizeTransactions>) =>
+    txs.map(tx => tx.transactionAmount.amount);
+
+  it('keeps every identical posting when both fetches return them', () => {
+    const merged = mergeOverlappingFetches(
+      normalizeTransactions(day),
+      normalizeTransactions(day),
+    );
+
+    expect(amounts(merged)).toEqual(['-100.0', '-250.0', '-250.0', '-250.0']);
+    expect(new Set(merged.map(tx => tx.transactionId)).size).toBe(4);
+  });
+
+  it('keeps the postings only the default fetch returned', () => {
+    // strategy=longest is not supported everywhere and then returns nothing.
+    const merged = mergeOverlappingFetches([], normalizeTransactions(day));
+
+    expect(merged).toHaveLength(4);
+  });
+
+  it('adds the repeats the historical fetch was missing', () => {
+    const merged = mergeOverlappingFetches(
+      normalizeTransactions(day.slice(0, 2)),
+      normalizeTransactions(day),
+    );
+
+    expect(amounts(merged).sort()).toEqual([
+      '-100.0',
+      '-250.0',
+      '-250.0',
+      '-250.0',
+    ]);
   });
 });
 

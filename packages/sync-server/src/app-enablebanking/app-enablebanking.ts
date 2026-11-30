@@ -19,6 +19,7 @@ import {
   enableBankingService,
   getPreferredBalance,
   isImportableTransaction,
+  mergeOverlappingFetches,
   normalizeAccount,
   normalizeBalance,
   normalizeTransactions,
@@ -717,10 +718,10 @@ bankSync.post(
             fetchOptions,
           ),
         ]);
-        normalizedTransactions = [
-          ...normalizeTransactions(historical, aspsp),
-          ...normalizeTransactions(current, aspsp),
-        ];
+        normalizedTransactions = mergeOverlappingFetches(
+          normalizeTransactions(historical, aspsp),
+          normalizeTransactions(current, aspsp),
+        );
       } else {
         normalizedTransactions = normalizeTransactions(
           await enableBankingService.getAllTransactions(
@@ -737,19 +738,7 @@ bankSync.post(
       const all: ReturnType<typeof normalizeTransactions> = [];
       const booked: ReturnType<typeof normalizeTransactions> = [];
       const pending: ReturnType<typeof normalizeTransactions> = [];
-      const seen = new Set<string>();
-
       for (const normalized of normalizedTransactions) {
-        // De-duplicate the overlap between the strategy=longest and default
-        // fetches by content, since their transaction IDs may differ.
-        if (isInitialSync) {
-          const key = `${normalized.date}|${normalized.transactionAmount.amount}|${normalized.payeeName}`;
-          if (seen.has(key)) {
-            continue;
-          }
-          seen.add(key);
-        }
-
         // Drop records Actual's client can't insert (empty/non-ISO date or
         // non-numeric amount) — one of them would otherwise abort the entire
         // account sync. Pending transactions that carry a date are unaffected.

@@ -118,10 +118,6 @@ FROM node:24.24.0-bookworm-slim AS prod
 # binary present even though there is no physical display.
 RUN apt-get update && apt-get install -y tini xvfb && apt-get clean -y && rm -rf /var/lib/apt/lists/*
 
-# npm, Yarn and Corepack come with the base image, but the server never runs them
-RUN rm -rf /usr/local/lib/node_modules /opt/yarn-v* \
-    && cd /usr/local/bin && rm -f npm npx corepack yarn yarnpkg
-
 # Create a non-root user
 ARG USERNAME=actual
 ARG USER_UID=1001
@@ -150,6 +146,11 @@ RUN npx -y playwright@1.53.1 install-deps firefox \
     && npx camoufox-js fetch \
     && chmod -R a+rX /opt/camoufox \
     && apt-get clean -y && rm -rf /var/lib/apt/lists/*
+
+# npm, Yarn and Corepack come with the base image, but only the
+# Camoufox step above needs them
+RUN rm -rf /usr/local/lib/node_modules /opt/yarn-v* \
+    && cd /usr/local/bin && rm -f npm npx corepack yarn yarnpkg
 
 ENTRYPOINT ["/usr/bin/tini", "-g", "--"]
 EXPOSE 5006
